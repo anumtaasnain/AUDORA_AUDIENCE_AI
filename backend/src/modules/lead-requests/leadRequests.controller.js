@@ -39,7 +39,7 @@ exports.createLeadRequest = async (req, res, next) => {
       clientSecret = `${paymentIntentId}_secret_demo`;
       stripeSessionId = `cs_demo_${Date.now()}`;
       // Mock checkout URL for demo that immediately redirects back with session_id
-      const checkoutUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/dashboard/events/${eventId}/report?session_id=${stripeSessionId}&demo=true`;
+      const checkoutUrl = `${process.env.CLIENT_URL || 'https://audora-ai.vercel.app'}/dashboard/events/${eventId}/report?session_id=${stripeSessionId}&demo=true`;
       const leadRequest = await LeadRequest.create({
         organizerId,
         eventId,
@@ -72,8 +72,8 @@ exports.createLeadRequest = async (req, res, next) => {
           quantity: 1,
         }],
         mode: 'payment',
-        success_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/dashboard/events/${eventId}/report?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/dashboard/events/${eventId}`,
+        success_url: `${process.env.CLIENT_URL || 'https://audora-ai.vercel.app'}/dashboard/events/${eventId}/report?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${process.env.CLIENT_URL || 'https://audora-ai.vercel.app'}/dashboard/events/${eventId}`,
         metadata: {
           eventId,
           organizerId: organizerId.toString(),
