@@ -47,6 +47,8 @@ exports.assignLeadsHandler = async (req, res, next) => {
       industryId: eventId.industryId,
       organizerCompanySize: organizerId.profile?.companySize || organizerId.companySize,
       organizerBudget: requestedParticipants * 5,
+      industryName: eventId.industryId?.name || 'N/A',
+      interestName: eventId.interestId?.name || 'N/A',
     };
 
     // Fetch all attendee profiles
@@ -54,8 +56,8 @@ exports.assignLeadsHandler = async (req, res, next) => {
       .populate('industryIds interestIds')
       .lean();
 
-    // Call assignment service
-    const result = await assignLeads(organizerProfile, requestedParticipants, allProfiles);
+    // Call assignment service with payment_verified: true
+    const result = await assignLeads(organizerProfile, requestedParticipants, allProfiles, true);
 
     // If assignment was successful, update the AudienceRequest with allocated leads
     if (result.assignment_status === 'success' || result.assignment_status === 'partial') {
@@ -135,13 +137,16 @@ exports.previewAssignments = async (req, res, next) => {
       industryId: eventId.industryId,
       organizerCompanySize: organizerId.profile?.companySize || organizerId.companySize,
       organizerBudget: requestedParticipants * 5,
+      industryName: eventId.industryId?.name || 'N/A',
+      interestName: eventId.interestId?.name || 'N/A',
     };
 
     const allProfiles = await AttendeeProfile.find()
       .populate('industryIds interestIds')
       .lean();
 
-    const result = await assignLeads(organizerProfile, requestedParticipants, allProfiles);
+    // Preview with payment_verified: true
+    const result = await assignLeads(organizerProfile, requestedParticipants, allProfiles, true);
 
     res.status(200).json({
       success: true,

@@ -5,6 +5,7 @@ const Event = require('../models/Event');
 const Industry = require('../models/Industry');
 const EventInterest = require('../models/EventInterest');
 const AudienceRequest = require('../models/AudienceRequest');
+const { assignLeadsAI } = require('./geminiService');
 
 /**
  * Lead Assignment Assistant
@@ -368,9 +369,11 @@ const scoreLead = async (organizerProfile, requiredLeadsCount, lead, allLeads, e
  * @param {Object} organizer_profile - Organizer/event profile with criteria
  * @param {number} required_leads_count - Number of leads to assign
  * @param {Array} leads_database - Array of available lead profiles (AttendeeProfile)
+ * @param {boolean} payment_verified - Status of payment verification
+ * @param {boolean} useAI - Whether to use AI for assignment (default true)
  * @returns {Object} Assignment package
  */
-const assignLeads = async (organizer_profile, required_leads_count, leads_database) => {
+const assignLeads = async (organizer_profile, required_leads_count, leads_database, payment_verified = false, useAI = true) => {
   // Input validation
   if (!required_leads_count || required_leads_count <= 0) {
     return {
@@ -386,9 +389,50 @@ const assignLeads = async (organizer_profile, required_leads_count, leads_databa
     };
   }
 
+  // --- Step 1: Filter Available Leads ---
+  // AI prompt expects only available leads
+  const availableLeads = [];
+  for (const lead of leads_database) {
+    if (await isLeadAvailable(lead.userId)) {
+      availableLeads.push(lead);
+    }
+  }
+
+  if (availableLeads.length === 0) {
+    return {
+      assignment_status: 'error',
+      notes: 'No available leads found (all already assigned or ineligible).',
+    };
+  }
+
+  // --- Step 2: AI-Driven Assignment ---
+  if (useAI) {
+    try {
+      const aiResult = await assignLeadsAI(organizer_profile, required_leads_count, availableLeads, payment_verified);
+      
+      // If AI returned a valid success/partial result, use it
+      if (aiResult && (aiResult.assignment_status === 'success' || aiResult.assignment_status === 'partial')) {
+        return aiResult;
+      }
+      
+      // If AI returned a payment error, return it immediately
+      if (aiResult && !aiResult.payment_verified && aiResult.error) {
+        return {
+          assignment_status: 'error',
+          notes: aiResult.error
+        };
+      }
+      
+      console.warn('AI assignment returned invalid result, falling back to rule-based scoring.');
+    } catch (err) {
+      console.error('AI Assignment failed, falling back to rule-based scoring:', err);
+    }
+  }
+
+  // --- Step 3: Fallback Rule-Based Assignment ---
   // Score all leads (filter unavailable ones in the scoring step)
   const scoredResults = await Promise.all(
-    leads_database.map(lead => scoreLead(organizer_profile, required_leads_count, lead, leads_database))
+    availableLeads.map(lead => scoreLead(organizer_profile, required_leads_count, lead, availableLeads))
   );
 
   // Filter out null results (unavailable leads)
