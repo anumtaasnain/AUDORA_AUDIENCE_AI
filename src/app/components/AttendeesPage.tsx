@@ -2,7 +2,8 @@ import { useEffect, useState, useCallback } from 'react';
 import { Card } from './ui/card';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
-import { Search, Filter, Mail, Building2, Briefcase, TrendingUp, Tags, XCircle } from 'lucide-react';
+import { Search, Filter, Mail, Building2, Briefcase, TrendingUp, Tags, XCircle, Calendar } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { attendeeService, categoryService } from '../../lib/services';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 
@@ -22,6 +23,7 @@ const getStatusConfig = (status: string) => {
 };
 
 export default function AttendeesPage() {
+  const { user } = useAuth();
   const [filter, setFilter]     = useState<'all'|'high'|'moderate'|'low'>('all');
   const [search, setSearch]     = useState('');
   const [attendees, setAttendees] = useState<any[]>([]);
@@ -80,7 +82,11 @@ export default function AttendeesPage() {
     <div className="p-4 sm:p-6 lg:p-8">
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900 mb-2">Attendee Management</h1>
-        <p className="text-gray-600">View and manage registered attendees by AI relevance score</p>
+        <p className="text-gray-600">
+          {user?.role === 'organizer' 
+            ? 'View and manage attendees registered for your events with AI relevance scoring.'
+            : 'View and manage registered attendees by AI relevance score'}
+        </p>
       </div>
 
       {/* Filter Tabs */}
@@ -189,11 +195,16 @@ export default function AttendeesPage() {
                             <span className="text-sm">{attendee.industryId.name}</span>
                           </div>
                         )}
-                        {attendee.interestId && (
-                          <div className="flex items-center gap-2 text-purple-600 font-medium">
-                            <Tags className="w-4 h-4 flex-shrink-0" />
-                            <span className="text-sm">{attendee.interestId.name}</span>
+                        {attendee.eventName && (
+                          <div className="flex items-center gap-2 text-indigo-600 font-semibold mt-1">
+                            <Calendar className="w-4 h-4 flex-shrink-0" />
+                            <span className="text-sm">Event: {attendee.eventName}</span>
                           </div>
+                        )}
+                        {attendee.isQualifiedLead && (
+                          <Badge className="bg-purple-600 text-white border-none mt-2">
+                            Assigned Lead
+                          </Badge>
                         )}
                       </div>
                     </div>
@@ -237,6 +248,10 @@ export default function AttendeesPage() {
                       >
                         Contact
                       </Button>
+                      <div className="mt-2 text-center border-t pt-2">
+                        <p className="text-xs text-gray-500 font-medium">Total Registrations</p>
+                        <p className="text-sm font-bold text-gray-900">{attendee.totalEventRegistrations || 0}</p>
+                      </div>
                     </div>
                   </div>
                 </div>

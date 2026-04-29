@@ -32,7 +32,7 @@ const eventRegistrationSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: ['pending_admin', 'pending_organizer', 'approved', 'rejected'],
-      default: 'pending_admin',
+      default: 'pending_organizer',
     },
 
     attendanceStatus: {

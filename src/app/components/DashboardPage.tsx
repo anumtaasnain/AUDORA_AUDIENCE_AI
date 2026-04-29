@@ -311,9 +311,23 @@ export default function DashboardPage() {
                       <p>{lead.industry || '—'}</p>
                     </div>
                     <div>
-                      <p className="text-sm text-gray-500">Phone</p>
-                      <p>{lead.phone || '—'}</p>
+                      <p className="text-sm text-gray-500">AI Relevance</p>
+                      <div className="flex items-center gap-2">
+                        <span className={`px-2 py-0.5 rounded text-xs font-bold ${
+                          lead.relevanceStatus === 'high' ? 'bg-green-100 text-green-700' : 
+                          lead.relevanceStatus === 'moderate' ? 'bg-yellow-100 text-yellow-700' : 
+                          'bg-red-100 text-red-700'
+                        }`}>
+                          {lead.relevanceStatus?.toUpperCase() || 'LOW'}
+                        </span>
+                        <span className="text-sm font-bold">{lead.relevanceScore}%</span>
+                      </div>
                     </div>
+                    {lead.matchReasons && (
+                      <div className="col-span-2 md:col-span-4 mt-2 p-2 bg-blue-50 rounded text-xs text-blue-800 italic">
+                        "{lead.matchReasons}"
+                      </div>
+                    )}
                   </div>
                 </Card>
               ))}

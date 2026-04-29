@@ -137,7 +137,12 @@ exports.getAllLeadRequests = async (req, res, next) => {
 exports.confirmLeadRequest = async (req, res, next) => {
   try {
     const { stripeSessionId } = req.body;
-    const leadRequest = await LeadRequest.findOne({ stripeSessionId });
+    const leadRequest = await LeadRequest.findOne({ stripeSessionId })
+      .populate({
+        path: 'eventId',
+        populate: { path: 'industryId interestId' }
+      })
+      .populate('organizerId');
 
     if (!leadRequest) {
       return res.status(404).json({ success: false, message: 'Lead request not found.' });
@@ -148,23 +153,67 @@ exports.confirmLeadRequest = async (req, res, next) => {
     }
 
     // In a real implementation, verify Stripe PaymentIntent status here
-    // For demo, we just mark as payment received (still pending admin assignment)
-    // Status remains 'pending'
+    // For demo, we assume payment is successful
+
+    // AUTOMATIC AI LEAD ASSIGNMENT
+    const allProfiles = await AttendeeProfile.find().populate('industryIds interestIds').lean();
+    
+    const organizerProfile = {
+      _id: leadRequest.organizerId._id,
+      organizerId: leadRequest.organizerId._id,
+      title: leadRequest.eventId.title,
+      description: leadRequest.eventId.description,
+      location: leadRequest.eventId.location || '',
+      interestId: leadRequest.eventId.interestId,
+      industryId: leadRequest.eventId.industryId,
+      organizerCompanySize: leadRequest.organizerId.profile?.companySize,
+      organizerBudget: leadRequest.requestedLeadCount * 5,
+    };
+
+    const result = await assignLeads(organizerProfile, leadRequest.requestedLeadCount, allProfiles);
+
+    if (result.assignment_status !== 'error') {
+      const assignedUserIds = result.assigned_leads.map(l => l.lead_id);
+      leadRequest.assignedLeads = assignedUserIds;
+      leadRequest.status = 'assigned';
+      await leadRequest.save();
+
+      const EventRegistration = require('../../models/EventRegistration');
+      for (const lead of result.assigned_leads) {
+        await EventRegistration.findOneAndUpdate(
+          { eventId: leadRequest.eventId._id, userId: lead.lead_id },
+          {
+            eventId: leadRequest.eventId._id,
+            userId: lead.lead_id,
+            relevanceScore: lead.match_score,
+            relevanceStatus: lead.match_score >= 80 ? 'high' : lead.match_score >= 60 ? 'moderate' : 'low',
+            aiAnalysis: `Lead assigned via automated bulk request. Reasons: ${lead.match_reasons.join('; ')}`,
+            isQualifiedLead: lead.match_score >= 60,
+            status: 'approved',
+          },
+          { upsert: true, new: true }
+        );
+      }
+    } else {
+      // Fallback if AI fails, keep it pending for admin
+      leadRequest.status = 'pending';
+      await leadRequest.save();
+    }
 
     // Send confirmation email to organizer
-    const organizer = await User.findById(leadRequest.organizerId);
-    const event = await Event.findById(leadRequest.eventId);
     const emailTemplate = emailService.templates.leadRequestReceived(
-      organizer.email,
-      event.title,
+      leadRequest.organizerId.email,
+      leadRequest.eventId.title,
       leadRequest.requestedLeadCount,
       leadRequest.amountPaid
     );
-    await emailService.sendEmail(organizer.email, emailTemplate.subject, emailTemplate.text, emailTemplate.html);
+    await emailService.sendEmail(leadRequest.organizerId.email, emailTemplate.subject, emailTemplate.text, emailTemplate.html);
 
     res.status(200).json({
       success: true,
-      message: 'Payment confirmed. Lead request is pending admin assignment.',
+      message: leadRequest.status === 'assigned' 
+        ? `Payment confirmed. ${result.assigned_leads.length} leads have been automatically assigned.`
+        : 'Payment confirmed. Lead request is pending admin assignment due to AI error.',
       data: leadRequest,
     });
   } catch (err) {
@@ -285,16 +334,30 @@ exports.getAssignedLeads = async (req, res, next) => {
     const emailMap = {};
     for (const u of users) emailMap[u._id.toString()] = u.email;
 
-    const enrichedLeads = profiles.map(p => ({
-      id: p.userId,
-      name: `${p.firstName} ${p.lastName}`,
-      email: emailMap[p.userId.toString()] || '',
-      phone: p.phone || '',
-      jobTitle: p.jobTitle || '',
-      company: p.company || '',
-      industry: p.industryIds?.[0]?.name || '',
-      companySize: p.companySize || '',
-    }));
+    // Fetch registrations for relevance data
+    const registrations = await EventRegistration.find({
+      eventId: leadRequest.eventId,
+      userId: { $in: userIds }
+    }).lean();
+    const regMap = {};
+    for (const r of registrations) regMap[r.userId.toString()] = r;
+
+    const enrichedLeads = profiles.map(p => {
+      const reg = regMap[p.userId.toString()] || {};
+      return {
+        id: p.userId,
+        name: `${p.firstName} ${p.lastName}`,
+        email: emailMap[p.userId.toString()] || '',
+        phone: p.phone || '',
+        jobTitle: p.jobTitle || '',
+        company: p.company || '',
+        industry: p.industryIds?.[0]?.name || '',
+        companySize: p.companySize || '',
+        relevanceScore: reg.relevanceScore || null,
+        relevanceStatus: reg.relevanceStatus || null,
+        matchReasons: reg.aiAnalysis || ''
+      };
+    });
 
     res.status(200).json({ success: true, data: enrichedLeads });
   } catch (err) {

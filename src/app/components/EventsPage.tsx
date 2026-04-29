@@ -19,7 +19,7 @@ const getStatusBadge = (status: string) => {
   switch (status) {
     case 'pending_admin':   return <Badge className="bg-yellow-100 text-yellow-700 hover:bg-yellow-100">Pending Admin Approval</Badge>;
     case 'pending_sponsor': return <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100">Pending Sponsor Approval</Badge>;
-    case 'approved':        return <Badge className="bg-green-100 text-green-700 hover:bg-green-100">Fully Approved</Badge>;
+    case 'approved':        return <Badge className="bg-green-100 text-green-700 hover:bg-green-100">Live</Badge>;
     case 'rejected':        return <Badge className="bg-red-100 text-red-700 hover:bg-red-100">Rejected</Badge>;
     default:                return <Badge>{status}</Badge>;
   }
@@ -132,7 +132,7 @@ export default function EventsPage() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Event Management</h1>
           <p className="text-gray-600">
-            {user?.role === 'organizer' && "Manage your events and track approval status."}
+            {user?.role === 'organizer' && "Manage your events and track attendee registrations."}
             {user?.role === 'admin' && "Review and route incoming event requests."}
             {user?.role === 'sponsor' && "Review and approve events seeking sponsorship."}
           </p>
@@ -218,7 +218,7 @@ export default function EventsPage() {
                 type="submit"
                 className="flex-1 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-semibold"
               >
-                Submit for Admin Review
+                Create Event
               </Button>
             </div>
           </form>

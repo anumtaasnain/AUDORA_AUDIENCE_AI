@@ -56,7 +56,7 @@ exports.createEvent = async (req, res, next) => {
       title, description, location, startsAt, endsAt,
       interestId, industryId,
       organizerId: req.user._id,
-      status: 'pending_admin'
+      status: 'approved'
     });
     res.status(201).json({ success: true, data: event });
   } catch (err) {
@@ -164,7 +164,7 @@ exports.registerForEvent = async (req, res, next) => {
       aiAnalysis:      analysis,
       engagementPrediction: engagementPrediction,
       isQualifiedLead: relevanceScore >= 80,
-      status:          'pending_admin',
+      status:          'pending_organizer',
     });
 
     // Log activity
@@ -179,7 +179,7 @@ exports.registerForEvent = async (req, res, next) => {
     res.status(201).json({
       success: true,
       message: 'Successfully registered for event.',
-      data: { relevanceScore, relevanceStatus, status: 'pending_admin' },
+      data: { relevanceScore, relevanceStatus, status: 'pending_organizer' },
     });
   } catch (err) {
     next(err);
